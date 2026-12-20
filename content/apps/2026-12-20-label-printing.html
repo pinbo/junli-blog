@@ -1,0 +1,1269 @@
+---
+title: 'Label Design'
+author: Junli Zhang
+date: '2026-12-20'
+slug: label-desing
+categories:
+  - tools
+tags:
+  - Label
+  - fullHtml
+---
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LabelDesign — CSV Label Designer</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jsbarcode/3.11.6/JsBarcode.all.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+:root {
+  --bg:#0e0f11; --surface:#16181c; --surface2:#1e2127; --surface3:#272b33;
+  --border:#2e333d; --accent:#e8ff47; --accent2:#47d1ff; --accent3:#ff6b47;
+  --text:#e8eaf0; --text2:#8b90a0; --text3:#555c6e; --radius:8px;
+  --on-accent:#111; --accent-hover:#f2ff6e; --accent-soft:rgba(232,255,71,.05);
+  color-scheme:dark;
+}
+:root[data-theme=light]{
+  --bg:#eef0f4; --surface:#ffffff; --surface2:#f3f4f7; --surface3:#e4e7ed;
+  --border:#d0d4dc; --accent:#2f6df6; --accent2:#0a7ea4; --accent3:#e5522e;
+  --text:#1b1e25; --text2:#4a5060; --text3:#7a8192;
+  --on-accent:#fff; --accent-hover:#5589f8; --accent-soft:rgba(47,109,246,.07);
+  color-scheme:light;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Syne',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden}
+header{display:flex;align-items:center;justify-content:space-between;padding:16px 32px;
+  border-bottom:1px solid var(--border);background:var(--surface);position:sticky;top:0;z-index:100}
+.logo{font-size:22px;font-weight:800;letter-spacing:-.5px;color:var(--accent)}
+.logo span{color:var(--text2);font-weight:400}
+.step-bar{display:flex;gap:8px;align-items:center}
+.step{display:flex;align-items:center;gap:6px;padding:6px 14px;border-radius:999px;font-size:13px;
+  font-weight:600;background:var(--surface2);border:1px solid var(--border);color:var(--text3);
+  transition:all .2s;cursor:pointer}
+.step.active{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+.step.done{background:var(--surface3);color:var(--text2)}
+.step-num{width:18px;height:18px;border-radius:50%;background:currentColor;color:var(--bg);
+  display:flex;align-items:center;justify-content:center;font-size:10px}
+.step.active .step-num{background:var(--on-accent);color:var(--accent)}
+.app{display:flex;height:calc(100vh - 57px)}
+.sidebar{width:330px;flex-shrink:0;background:var(--surface);border-right:1px solid var(--border);
+  overflow-y:auto;display:flex;flex-direction:column}
+.sidebar-section{padding:20px;border-bottom:1px solid var(--border)}
+.sidebar-section:last-child{border-bottom:none;flex:1}
+.section-label{font-size:10px;font-weight:700;letter-spacing:1.5px;color:var(--text3);
+  text-transform:uppercase;margin-bottom:12px}
+label{font-size:12px;font-weight:600;color:var(--text2);display:block;margin-bottom:4px}
+input,select{width:100%;padding:8px 10px;background:var(--surface2);border:1px solid var(--border);
+  border-radius:var(--radius);color:var(--text);font-family:'DM Mono',monospace;font-size:12px;
+  outline:none;transition:border-color .15s}
+input:focus,select:focus{border-color:var(--accent)}
+input[type=color]{width:36px;height:32px;padding:2px;border-radius:6px;cursor:pointer;flex-shrink:0}
+input[type=checkbox]{width:auto;margin:0}
+.form-row{margin-bottom:10px}
+.form-row-2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+.color-row{display:flex;align-items:center;gap:8px}
+select option{background:var(--surface3)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:9px 16px;
+  border-radius:var(--radius);font-family:'Syne',sans-serif;font-weight:700;font-size:13px;
+  cursor:pointer;border:none;transition:all .15s}
+.btn-primary{background:var(--accent);color:var(--on-accent)}
+.btn-primary:hover{background:var(--accent-hover);transform:translateY(-1px)}
+.btn-secondary{background:var(--surface3);color:var(--text);border:1px solid var(--border)}
+.btn-secondary:hover{background:var(--border)}
+.btn-sm{padding:5px 10px;font-size:11px}
+.btn-danger{background:var(--accent3);color:#fff;border:none}
+.btn-danger:hover{background:#ff8a6b}
+.btn-full{width:100%}
+.btn-icon{width:32px;height:32px;padding:0;border-radius:6px}
+.upload-zone{border:2px dashed var(--border);border-radius:var(--radius);padding:28px 20px;
+  text-align:center;cursor:pointer;transition:all .2s;background:var(--surface2)}
+.upload-zone:hover,.upload-zone.drag-over{border-color:var(--accent);background:var(--accent-soft)}
+.upload-zone svg{width:36px;height:36px;color:var(--text3);margin-bottom:8px}
+.upload-zone p{font-size:13px;color:var(--text2)}
+.upload-zone small{font-size:11px;color:var(--text3);font-family:'DM Mono',monospace}
+.canvas-area{flex:1;background:var(--bg);overflow:auto;display:flex;flex-direction:column}
+.canvas-toolbar{display:flex;align-items:center;gap:8px;padding:10px 20px;
+  border-bottom:1px solid var(--border);background:var(--surface);flex-wrap:wrap}
+.canvas-toolbar .divider{width:1px;height:24px;background:var(--border);margin:0 4px}
+.canvas-scroll{flex:1;overflow:auto;padding:32px;display:flex;align-items:flex-start;justify-content:center}
+#label-canvas-container{position:relative;background:#888;box-shadow:0 8px 40px rgba(0,0,0,.6);overflow:hidden}
+.label-grid{position:absolute;inset:0;pointer-events:none}
+.label-cell{border:.5px dashed rgba(100,100,100,.5);position:absolute;overflow:hidden;
+  background:white;pointer-events:all}
+/* Text elements now use canvas for pixel-perfect rendering */
+.label-element{position:absolute;cursor:move;user-select:none;touch-action:none;min-width:20px;min-height:12px}
+.label-element.selected{outline:1.5px solid #2196f3;outline-offset:1px}
+.resize-handle{position:absolute;right:-4px;bottom:-4px;width:8px;height:8px;background:#2196f3;
+  border-radius:50%;cursor:se-resize;z-index:10}
+.el-canvas{display:block;width:100%;height:100%}
+.el-barcode{width:100%;height:100%;overflow:hidden;pointer-events:none}
+.el-qr{width:100%;height:100%;overflow:hidden;pointer-events:none;aspect-ratio:1}
+.el-barcode svg,.el-barcode canvas,.el-qr canvas,.el-qr img{width:100%!important;height:100%!important;display:block}
+.element-list{display:flex;flex-direction:column;gap:6px}
+.element-item{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:6px;
+  background:var(--surface2);border:1px solid var(--border);cursor:pointer;transition:all .15s}
+.element-item:hover{border-color:var(--accent2)}
+.element-item.selected{border-color:var(--accent);background:var(--accent-soft)}
+.el-badge{width:28px;height:20px;border-radius:4px;display:flex;align-items:center;justify-content:center;
+  font-size:9px;font-weight:700;text-transform:uppercase;flex-shrink:0}
+.el-badge.type-text{background:rgba(71,209,255,.2);color:var(--accent2)}
+.el-badge.type-barcode{background:rgba(232,255,71,.2);color:var(--accent)}
+.el-badge.type-qr{background:rgba(255,107,71,.2);color:var(--accent3)}
+.el-name{font-size:12px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.el-actions{display:flex;gap:4px;opacity:0;transition:opacity .1s}
+.element-item:hover .el-actions{opacity:1}
+.prop-panel{padding:12px;background:var(--surface2);border-radius:var(--radius);
+  border:1px solid var(--border);margin-top:4px}
+.tpl-label-row{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:4px}
+.tpl-hint{font-size:10px;color:var(--text3);font-weight:400}
+.field-chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+.field-chip{padding:3px 8px;border-radius:4px;background:var(--surface3);border:1px solid var(--border);
+  font-family:'DM Mono',monospace;font-size:11px;color:var(--accent2);cursor:pointer;
+  transition:all .1s;user-select:none}
+.field-chip:hover{background:var(--accent2);color:var(--on-accent);border-color:var(--accent2)}
+.tpl-preview-box{margin-top:6px;font-size:10px;color:var(--text3);font-family:'DM Mono',monospace;
+  background:var(--surface3);padding:5px 8px;border-radius:4px;line-height:1.5;word-break:break-all}
+.tpl-preview-box b{color:var(--accent2);font-weight:500}
+.csv-table-wrap{overflow:auto;max-height:150px;border-radius:6px;border:1px solid var(--border)}
+.csv-table{width:100%;border-collapse:collapse;font-family:'DM Mono',monospace;font-size:11px}
+.csv-table th,.csv-table td{padding:5px 8px;text-align:left;border-bottom:1px solid var(--border);white-space:nowrap}
+.csv-table th{background:var(--surface3);color:var(--text2);position:sticky;top:0}
+.csv-table td{color:var(--text2)}
+.csv-table tr:last-child td{border-bottom:none}
+.preset-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.preset-card{padding:10px;border-radius:6px;background:var(--surface2);border:2px solid var(--border);
+  cursor:pointer;transition:all .15s;text-align:center}
+.preset-card:hover{border-color:var(--accent2)}
+.preset-card.active{border-color:var(--accent);background:var(--accent-soft)}
+.preset-card .pname{font-size:12px;font-weight:700}
+.preset-card .pdim{font-family:'DM Mono',monospace;font-size:10px;color:var(--text3);margin-top:2px}
+.tabs{display:flex;border-bottom:1px solid var(--border);margin-bottom:12px}
+.tab{padding:7px 14px;font-size:12px;font-weight:600;cursor:pointer;color:var(--text3);
+  border-bottom:2px solid transparent;transition:all .15s}
+.tab.active{color:var(--accent);border-bottom-color:var(--accent)}
+.tab-content{display:none}
+.tab-content.active{display:block}
+.statusbar{padding:6px 20px;border-top:1px solid var(--border);background:var(--surface);
+  display:flex;gap:20px;align-items:center;flex-wrap:wrap}
+.statusbar span{font-family:'DM Mono',monospace;font-size:11px;color:var(--text3)}
+.statusbar strong{color:var(--text2)}
+.toast-container{position:fixed;bottom:24px;right:24px;display:flex;flex-direction:column;gap:8px;z-index:9999}
+.toast{padding:10px 16px;border-radius:8px;font-size:13px;font-weight:600;
+  display:flex;align-items:center;gap:8px;animation:toastIn .2s ease}
+.toast.success{background:var(--accent);color:var(--on-accent)}
+.toast.error{background:var(--accent3);color:#fff}
+.toast.info{background:var(--accent2);color:var(--on-accent)}
+@keyframes toastIn{from{opacity:0;transform:translateX(20px)}to{opacity:1;transform:translateX(0)}}
+::-webkit-scrollbar{width:6px;height:6px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--surface3);border-radius:3px}
+</style>
+</head>
+<body>
+
+<div class="toast-container" id="toasts"></div>
+
+<header>
+  <div class="logo">Label<span>Design</span></div>
+  <div class="step-bar">
+    <div class="step active" id="step-1" onclick="gotoStep(1)"><span class="step-num">1</span> Setup</div>
+    <div class="step" id="step-2" onclick="gotoStep(2)"><span class="step-num">2</span> Design</div>
+  </div>
+  <div style="display:flex;align-items:center;gap:10px">
+  <button class="btn btn-secondary" id="theme-btn" onclick="toggleTheme()" title="Switch dark / light page color"></button>
+  <button class="btn btn-primary" onclick="generatePDF()">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+    Export PDF
+  </button>
+  </div>
+</header>
+
+<div class="app">
+  <div class="sidebar">
+    <!-- STEP 1 -->
+    <div id="panel-step1">
+      <div class="sidebar-section">
+        <div class="section-label">📂 CSV Data</div>
+        <div class="upload-zone" id="csv-drop" onclick="document.getElementById('csv-input').click()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+          <p>Drop CSV or click to upload</p>
+          <small>UTF-8 encoded, comma separated</small>
+        </div>
+        <input type="file" id="csv-input" accept=".csv" style="display:none">
+        <div style="margin-top:8px"><button class="btn btn-secondary btn-sm" onclick="loadSampleData()">Load sample data</button></div>
+        <div id="csv-preview" style="margin-top:10px;display:none"></div>
+      </div>
+      <div class="sidebar-section">
+        <div class="section-label">📄 Paper & Label</div>
+        <div class="tabs">
+          <div class="tab active" onclick="switchTab('presets')">Presets</div>
+          <div class="tab" onclick="switchTab('custom')">Custom</div>
+        </div>
+        <div class="tab-content active" id="tab-presets"><div class="preset-grid" id="preset-grid"></div></div>
+        <div class="tab-content" id="tab-custom">
+          <div class="form-row">
+            <label>Paper Size</label>
+            <select id="paper-size" onchange="onPaperChange()">
+              <option value="letter">US Letter (8.5 × 11 in)</option>
+              <option value="a4">A4 (210 × 297 mm)</option>
+              <option value="legal">Legal (8.5 × 14 in)</option>
+            </select>
+          </div>
+          <div class="section-label" style="margin-top:12px">Label Size (inches)</div>
+          <div class="form-row-2">
+            <div class="form-row"><label>Width</label><input type="number" id="lbl-w" value="1.75" min="0.25" max="8" step="0.05" onchange="renderGrid()"></div>
+            <div class="form-row"><label>Height</label><input type="number" id="lbl-h" value="0.5" min="0.1" max="10" step="0.05" onchange="renderGrid()"></div>
+          </div>
+          <div class="section-label">Margins (inches)</div>
+          <div class="form-row-2">
+            <div class="form-row"><label>Top</label><input type="number" id="mg-t" value="0.5" min="0" step="0.025" onchange="renderGrid()"></div>
+            <div class="form-row"><label>Left</label><input type="number" id="mg-l" value="0.305" min="0" step="0.025" onchange="renderGrid()"></div>
+            <div class="form-row"><label>H Gap</label><input type="number" id="mg-hg" value="0.1" min="0" step="0.01" onchange="renderGrid()"></div>
+            <div class="form-row"><label>V Gap</label><input type="number" id="mg-vg" value="0" min="0" step="0.01" onchange="renderGrid()"></div>
+          </div>
+          <div class="form-row-2">
+            <div class="form-row"><label>Columns</label><input type="number" id="cols" value="4" min="1" max="10" onchange="renderGrid()"></div>
+            <div class="form-row"><label>Rows</label><input type="number" id="rows" value="20" min="1" max="40" onchange="renderGrid()"></div>
+          </div>
+        </div>
+      </div>
+      <div class="sidebar-section">
+        <div class="section-label">▶️ First Label Position</div>
+        <div class="form-row-2">
+          <div class="form-row"><label>Start row</label><input type="number" id="start-row" value="1" min="1" onchange="renderGrid()"></div>
+          <div class="form-row"><label>Start column</label><input type="number" id="start-col" value="1" min="1" onchange="renderGrid()"></div>
+        </div>
+        <div class="tpl-hint">For partly used sheets: skips the labels before this position on the first page.</div>
+      </div>
+      <div class="sidebar-section">
+        <div class="section-label">🔲 Label Border</div>
+        <div class="form-row">
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer">
+            <input type="checkbox" id="border-show" onchange="renderGrid()"> Show border on each label
+          </label>
+        </div>
+        <div class="form-row-2">
+          <div class="form-row"><label>Width (pt)</label>
+            <input type="number" id="border-w" value="0.5" min="0.1" max="10" step="0.1" onchange="renderGrid()"></div>
+          <div class="form-row"><label>Color</label>
+            <input type="color" id="border-color" value="#000000" oninput="renderGrid()"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- STEP 2 -->
+    <div id="panel-step2" style="display:none">
+      <div class="sidebar-section">
+        <div class="section-label">➕ Add Element</div>
+        <div style="display:flex;flex-direction:column;gap:8px">
+          <button class="btn btn-secondary btn-full" onclick="addElement('text')">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 7 4 4 20 4 20 7"/><line x1="9" y1="20" x2="15" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/></svg>
+            Text / Multi-Field
+          </button>
+          <button class="btn btn-secondary btn-full" onclick="addElement('barcode')">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 5v14M7 5v14M11 5v14M15 5v14M19 5v14M21 5v14"/></svg>
+            1D Barcode
+          </button>
+          <button class="btn btn-secondary btn-full" onclick="addElement('qr')">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3z"/><path d="M17 17h4"/><path d="M17 20v1"/></svg>
+            QR Code (2D)
+          </button>
+        </div>
+      </div>
+      <div class="sidebar-section">
+        <div class="section-label">🧩 Elements</div>
+        <div class="element-list" id="element-list">
+          <div style="color:var(--text3);font-size:12px;text-align:center;padding:16px">No elements yet. Add above.</div>
+        </div>
+      </div>
+      <div class="sidebar-section" id="prop-section" style="display:none">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+          <div class="section-label" style="margin-bottom:0">⚙️ Properties</div>
+          <button class="btn btn-danger btn-sm" onclick="deleteSelected()" title="Delete (Del)">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg>
+            Delete
+          </button>
+        </div>
+        <div id="prop-content"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CANVAS -->
+  <div class="canvas-area">
+    <div class="canvas-toolbar">
+      <span style="font-size:12px;color:var(--text3)">Zoom:</span>
+      <button class="btn btn-secondary btn-sm" onclick="setZoom(.75)">75%</button>
+      <button class="btn btn-secondary btn-sm" onclick="setZoom(1)">100%</button>
+      <button class="btn btn-secondary btn-sm" onclick="setZoom(1.5)">150%</button>
+      <button class="btn btn-secondary btn-sm" onclick="fitToWindow()">Fit</button>
+      <div class="divider"></div>
+      <button class="btn btn-secondary btn-sm" onclick="showStep(1)">← Setup</button>
+      <button class="btn btn-primary btn-sm" onclick="showStep(2)">Design →</button>
+      <div class="divider"></div>
+      <span id="toolbar-info" style="font-size:11px;font-family:'DM Mono',monospace;color:var(--text3)"></span>
+      <button id="toolbar-delete" class="btn btn-danger btn-sm" style="display:none;margin-left:auto"
+        onclick="deleteSelected()" title="Delete selected (Del)">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg>
+        Delete
+      </button>
+    </div>
+    <div class="canvas-scroll" id="canvas-scroll">
+      <div id="label-canvas-container">
+        <div id="label-grid" class="label-grid"></div>
+      </div>
+    </div>
+    <div class="statusbar">
+      <span>Paper: <strong id="st-paper">—</strong></span>
+      <span>Label: <strong id="st-label">—</strong></span>
+      <span>Grid: <strong id="st-grid">—</strong></span>
+      <span>Records: <strong id="st-records">0</strong></span>
+      <span>Pages: <strong id="st-pages">—</strong></span>
+    </div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════════
+//  CONSTANTS & STATE
+// ═══════════════════════════════════════════════════════════════════
+const PPI = 96;   // screen pixels per inch
+const DPR = 2;    // device-pixel-ratio for canvas sharpness
+
+// jsPDF uses 72 pts/inch internally; Helvetica metrics scale 1pt ≈ 1/72"
+// Screen pt→px at 96dpi: 1pt = 96/72 = 1.333px
+const PT_TO_PX = 96 / 72;
+
+const S = {
+  csvData:[], csvHeaders:[], zoom:1,
+  elements:[], selectedEl:null,
+  drag:null, resize:null,
+  activePreset:'avery5967',
+};
+
+// ═══════════════════════════════════════════════════════════════════
+//  PAPER / PRESETS  — corrected Avery measurements for centered output
+//
+//  Avery 5967: 4 cols × 20 rows, label 1.75"×0.5"
+//    Total label width = 4×1.75 = 7.0"
+//    H gaps (3) = 3×0.1" = 0.3"   → total used = 7.3"
+//    Left margin = (8.5-7.3)/2 = 0.6" (centered)
+//    Top margin  = (11 - 20×0.5) / 2 = 0.5"  (centered)
+//
+//  Avery 5160: 3 cols × 10 rows, label 2.625"×1"
+//    Total label width = 3×2.625 = 7.875"
+//    H gaps (2) = 2×0.125" = 0.25"  → total = 8.125"
+//    Left margin = (8.5-8.125)/2 = 0.1875"
+//    Top margin = (11 - 10×1) / 2 = 0.5"
+//
+//  Avery 5163: 2 cols × 5 rows, label 4"×2"
+//    Total = 2×4 = 8", gap 1×0.1875" → total = 8.1875"
+//    Left = (8.5-8.1875)/2 = 0.15625"
+//    Top  = (11-5×2)/2 = 0.5"
+//
+//  Avery 5164: 2 cols × 3 rows, label 4"×3.33"
+//    Left = (8.5-8.1875)/2 = 0.15625"
+//    Top  = (11-3×3.33)/2 = 0.505"
+// ═══════════════════════════════════════════════════════════════════
+const PAPER = {
+  letter:{ w:8.5,  h:11,    name:'Letter' },
+  a4:    { w:8.27, h:11.69, name:'A4'     },
+  legal: { w:8.5,  h:14,    name:'Legal'  },
+};
+const PRESETS = {
+  // Official specs from Avery/Word template reference (5967 shares 5167 template)
+  // 5967: left=0.3", hGap=0.3" → 0.3+4×1.75+3×0.3=8.2" → right=0.3" ✓
+  avery5967:{ name:'Avery 5967', paper:'letter', labelW:1.75,  labelH:0.5,  cols:4, rows:20, marginTop:0.5, marginLeft:0.3,   hGap:0.3,   vGap:0, desc:'1.75×0.5"'  },
+  // 5160: left=0.188", hGap=0.125" → 0.188+3×2.625+2×0.125=8.313" → right≈0.188" ✓
+  avery5160:{ name:'Avery 5160', paper:'letter', labelW:2.625, labelH:1,    cols:3, rows:10, marginTop:0.5, marginLeft:0.188, hGap:0.125, vGap:0, desc:'2.625×1"'   },
+  // 5163: left=0.17", hGap=0.16" → 0.17+2×4+1×0.16=8.33" → right=0.17" ✓
+  avery5163:{ name:'Avery 5163', paper:'letter', labelW:4,     labelH:2,    cols:2, rows:5,  marginTop:0.5, marginLeft:0.17,  hGap:0.16,  vGap:0, desc:'4×2"'       },
+  // 5164: left=0.156", hGap=0.188" → 0.156+2×4+1×0.188=8.344" → right=0.156" ✓
+  avery5164:{ name:'Avery 5164', paper:'letter', labelW:4,     labelH:3.33, cols:2, rows:3,  marginTop:0.5, marginLeft:0.156, hGap:0.188, vGap:0, desc:'4×3.33"'    },
+};
+
+// ═══════════════════════════════════════════════════════════════════
+//  TEMPLATE ENGINE
+// ═══════════════════════════════════════════════════════════════════
+function resolveTemplate(tpl, row) {
+  if (!tpl) return '';
+  // a literal \n typed in the template becomes a line break (field values are left untouched)
+  return tpl.replace(/\\n/g, '\n').replace(/\{([^}]+)\}/g, (_,k) => row.hasOwnProperty(k) ? String(row[k]??'') : `{${k}}`);
+}
+
+// ═══════════════════════════════════════════════════════════════════
+//  TEXT LAYOUT ENGINE  — word-wrap matching jsPDF/Helvetica metrics
+//
+//  Both preview canvas and PDF generation use this single function to
+//  compute wrapped lines, so they will always match exactly.
+//
+//  fontSpec: { size:pt, weight:'normal'|'bold' }
+//  boxW: box width in inches
+//  Returns: string[]  (one element per wrapped line)
+// ═══════════════════════════════════════════════════════════════════
+const _measureCtx = document.createElement('canvas').getContext('2d');
+
+function measureTextWidth(text, fontSpec) {
+  // Use canvas 2D with same font as jsPDF Helvetica (maps to Arial/sans-serif in browser)
+  const weight = fontSpec.weight === 'bold' ? 'bold' : 'normal';
+  _measureCtx.font = `${weight} ${fontSpec.size}pt Arial`;
+  return _measureCtx.measureText(text).width; // pixels at 96dpi
+}
+
+function wrapText(text, fontSpec, boxWidthInches, measure=measureTextWidth) {
+  // boxWidthInches → screen pixels at 96dpi
+  const maxPx = boxWidthInches * PPI;
+  const lines = [];
+  // Split by explicit newlines first
+  for (const paragraph of text.split('\n')) {
+    if (paragraph === '') { lines.push(''); continue; }
+    const words = paragraph.split(' ');
+    let cur = '';
+    for (const word of words) {
+      const test = cur ? cur + ' ' + word : word;
+      if (measure(test, fontSpec) <= maxPx) {
+        cur = test;
+      } else {
+        if (cur) lines.push(cur);
+        // If a single word is wider than the box, push it anyway (no infinite loop)
+        cur = word;
+      }
+    }
+    if (cur) lines.push(cur);
+  }
+  return lines.length ? lines : [''];
+}
+
+// Largest font size (pt, 0.25 steps) at which the wrapped text fits the box:
+// no line wider than the box and total height within the box.
+function fitFontSize(text, weight, boxWin, boxHin, measure=measureTextWidth){
+  const maxW = boxWin * PPI, maxH = boxHin * PPI;
+  const fits = size => {
+    const spec = { size, weight };
+    const lines = wrapText(text, spec, boxWin, measure);
+    if (lines.length * size * PT_TO_PX * 1.25 > maxH) return false;
+    return lines.every(l => measure(l, spec) <= maxW + 0.01);
+  };
+  let lo = 2, hi = 72;
+  if (!fits(lo)) return lo;
+  while (hi - lo > 0.25) {
+    const mid = (lo + hi) / 2;
+    if (fits(mid)) lo = mid; else hi = mid;
+  }
+  return Math.floor(lo * 4) / 4;
+}
+
+// ═══════════════════════════════════════════════════════════════════
+//  CANVAS TEXT RENDERER  — draws text onto a <canvas> element,
+//  matching jsPDF output (same font, same wrap algorithm, same metrics)
+// ═══════════════════════════════════════════════════════════════════
+function renderTextToCanvas(canvas, el, rowData, boxWpx, boxHpx, forPDF=false) {
+  // forPDF=true → render at 300 DPI for embedding; forPDF=false → screen preview
+  const scale = forPDF ? 300/96 : DPR;
+  const W = Math.max(1, Math.round(boxWpx * scale));
+  const H = Math.max(1, Math.round(boxHpx * scale));
+  canvas.width  = W;
+  canvas.height = H;
+  if (!forPDF) {
+    canvas.style.width  = boxWpx + 'px';
+    canvas.style.height = boxHpx + 'px';
+  }
+
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, W, H);
+  ctx.scale(scale, scale);
+
+  const val = resolveTemplate(el.template, rowData);
+  // wrapText measures at physical label inches; boxWpx already accounts for zoom.
+  // Convert back to inches to get zoom-independent wrap points.
+  const z = S.zoom;
+  const boxWin = boxWpx / (PPI * z);   // pixels ÷ (px/in × zoom) = inches
+  const boxHin = boxHpx / (PPI * z);
+  const size = el.fontMode === 'auto'
+    ? fitFontSize(val, el.fontWeight, boxWin, boxHin)
+    : el.fontSize;
+  const fontSpec = { size, weight: el.fontWeight };
+
+  const lines = wrapText(val, fontSpec, boxWin);
+  const weight = fontSpec.weight === 'bold' ? 'bold' : 'normal';
+  // Font px size: 1pt = 1/72in; at 96dpi: 1pt = 96/72 px.
+  // But boxWpx is already zoom-scaled, so we must scale font by zoom too.
+  const fontPx = size * PT_TO_PX * z;
+  ctx.font = `${weight} ${fontPx}px Arial`;
+  ctx.fillStyle = el.color;
+  ctx.textBaseline = 'top';
+
+  const lineH = fontPx * 1.25;
+  const totalH = lines.length * lineH;
+  let y = Math.max(0, (boxHpx - totalH) / 2);
+
+  for (const line of lines) {
+    if (y + lineH > boxHpx + 1) break;
+    // Measure at the same zoom-scaled size for x alignment
+    _measureCtx.font = `${weight} ${fontPx}px Arial`;
+    const lineW = _measureCtx.measureText(line).width;
+    let x = 0;
+    if (el.align === 'center') x = (boxWpx - lineW) / 2;
+    else if (el.align === 'right') x = boxWpx - lineW;
+    ctx.fillText(line, x, y);
+    y += lineH;
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════
+//  UTILS
+// ═══════════════════════════════════════════════════════════════════
+const ea = s => String(s||'').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
+const eh = s => String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;');
+const hexRgb = h => ({ r:parseInt(h.slice(1,3),16)||0, g:parseInt(h.slice(3,5),16)||0, b:parseInt(h.slice(5,7),16)||0 });
+
+// ═══════════════════════════════════════════════════════════════════
+//  INIT
+// ═══════════════════════════════════════════════════════════════════
+function applyTheme(t){
+  document.documentElement.dataset.theme=t;
+  document.getElementById('theme-btn').textContent = t==='light' ? '🌙 Dark' : '☀️ Light';
+  try{ localStorage.setItem('labelTheme',t) }catch(e){}
+}
+function toggleTheme(){
+  applyTheme(document.documentElement.dataset.theme==='light' ? 'dark' : 'light');
+}
+
+function init(){
+  let t='dark'; try{ t=localStorage.getItem('labelTheme')||'dark' }catch(e){}
+  applyTheme(t);
+  buildPresetGrid();
+  applyPreset('avery5967', false);
+  setupCSVUpload();
+  document.addEventListener('mousemove', onMouseMove);
+  document.addEventListener('mouseup',   onMouseUp);
+  renderGrid();
+  showStep(1);
+}
+
+// ═══════════════════════════════════════════════════════════════════
+//  STEPS / TABS
+// ═══════════════════════════════════════════════════════════════════
+function showStep(n){
+  document.getElementById('panel-step1').style.display = n===1?'':'none';
+  document.getElementById('panel-step2').style.display = n===2?'':'none';
+  document.querySelectorAll('.step').forEach((el,i)=>{
+    el.classList.toggle('active',i+1===n);
+    el.classList.toggle('done',i+1<n);
+  });
+}
+function gotoStep(n){ showStep(n) }
+function switchTab(name){
+  document.querySelectorAll('.tab').forEach((t,i)=>t.classList.toggle('active',(i===0&&name==='presets')||(i===1&&name==='custom')));
+  document.getElementById('tab-presets').classList.toggle('active',name==='presets');
+  document.getElementById('tab-custom').classList.toggle('active',name==='custom');
+}
+
+// ═══════════════════════════════════════════════════════════════════
+//  PRESETS
+// ═══════════════════════════════════════════════════════════════════
+function buildPresetGrid(){
+  const g=document.getElementById('preset-grid'); g.innerHTML='';
+  for(const[k,p] of Object.entries(PRESETS)){
+    const c=document.createElement('div');
+    c.className='preset-card'+(k===S.activePreset?' active':'');
+    c.innerHTML=`<div class="pname">${p.name}</div><div class="pdim">${p.desc}</div><div class="pdim">${p.cols}×${p.rows}/sheet</div>`;
+    c.onclick=()=>applyPreset(k);
+    g.appendChild(c);
+  }
+}
+function applyPreset(k, showToast=true){
+  const p=PRESETS[k]; if(!p) return;
+  S.activePreset=k;
+  document.getElementById('paper-size').value=p.paper;
+  document.getElementById('lbl-w').value=p.labelW;
+  document.getElementById('lbl-h').value=p.labelH;
+  document.getElementById('cols').value=p.cols;
+  document.getElementById('rows').value=p.rows;
+  document.getElementById('mg-t').value=p.marginTop;
+  document.getElementById('mg-l').value=p.marginLeft;
+  document.getElementById('mg-hg').value=p.hGap;
+  document.getElementById('mg-vg').value=p.vGap;
+  buildPresetGrid(); renderGrid();
+  if(showToast) toast(`Loaded ${p.name}`,'success');
+}
+function onPaperChange(){ S.activePreset=null; buildPresetGrid(); renderGrid() }
+
+// ═══════════════════════════════════════════════════════════════════
+//  CONFIG
+// ═══════════════════════════════════════════════════════════════════
+function getConfig(){
+  const cfg=getConfigRaw();
+  const r=Math.min(Math.max(1,parseInt(document.getElementById('start-row').value)||1),cfg.rows);
+  const c=Math.min(Math.max(1,parseInt(document.getElementById('start-col').value)||1),cfg.cols);
+  cfg.startOffset=(r-1)*cfg.cols+(c-1);
+  return cfg;
+}
+function getConfigRaw(){
+  const paper=PAPER[document.getElementById('paper-size').value]||PAPER.letter;
+  return {
+    paper,
+    labelW:    parseFloat(document.getElementById('lbl-w').value)  || 1.75,
+    labelH:    parseFloat(document.getElementById('lbl-h').value)  || 0.5,
+    cols:      parseInt(document.getElementById('cols').value)     || 4,
+    rows:      parseInt(document.getElementById('rows').value)     || 20,
+    marginTop: parseFloat(document.getElementById('mg-t').value)   || 0,
+    marginLeft:parseFloat(document.getElementById('mg-l').value)   || 0,
+    hGap:      parseFloat(document.getElementById('mg-hg').value)  || 0,
+    vGap:      parseFloat(document.getElementById('mg-vg').value)  || 0,
+    startOffset: 0,
+    borderShow: document.getElementById('border-show').checked,
+    borderW:    parseFloat(document.getElementById('border-w').value) || 0.5,   // pt
+    borderColor:document.getElementById('border-color').value || '#000000',
+  };
+}
+
+// ═══════════════════════════════════════════════════════════════════
+//  GRID RENDER
+// ═══════════════════════════════════════════════════════════════════
+function renderGrid(){
+  const cfg=getConfig(), z=S.zoom;
+  const pxW=cfg.paper.w*PPI*z, pxH=cfg.paper.h*PPI*z;
+  const lblW=cfg.labelW*PPI*z, lblH=cfg.labelH*PPI*z;
+  const mtPx=cfg.marginTop*PPI*z, mlPx=cfg.marginLeft*PPI*z;
+  const hgPx=cfg.hGap*PPI*z, vgPx=cfg.vGap*PPI*z;
+
+  const cont=document.getElementById('label-canvas-container');
+  cont.style.width=pxW+'px'; cont.style.height=pxH+'px';
+  const grid=document.getElementById('label-grid');
+  grid.innerHTML=''; grid.style.width=pxW+'px'; grid.style.height=pxH+'px';
+
+  for(let r=0;r<cfg.rows;r++) for(let c=0;c<cfg.cols;c++){
+    const cell=document.createElement('div');
+    cell.className='label-cell';
+    cell.dataset.idx=r*cfg.cols+c;
+    cell.style.cssText=`left:${mlPx+c*(lblW+hgPx)}px;top:${mtPx+r*(lblH+vgPx)}px;width:${lblW}px;height:${lblH}px`;
+    const idx=r*cfg.cols+c;
+    if(idx<cfg.startOffset){ cell.style.background='#cfcfcf' }
+    else if(idx===cfg.startOffset) renderElementsInCell(cell, 0, true, lblW, lblH);
+    if(cfg.borderShow){
+      const b=document.createElement('div');
+      b.style.cssText=`position:absolute;inset:0;pointer-events:none;box-sizing:border-box;border:${Math.max(1,cfg.borderW*PT_TO_PX*z)}px solid ${cfg.borderColor}`;
+      cell.appendChild(b);
+    }
+    grid.appendChild(cell);
+  }
+  updateStatusBar(cfg);
+}
+
+function updateStatusBar(cfg){
+  const c=cfg||getConfig();
+  document.getElementById('st-paper').textContent=`${c.paper.name} (${c.paper.w}"×${c.paper.h}")`;
+  document.getElementById('st-label').textContent=`${c.labelW}"×${c.labelH}"`;
+  document.getElementById('st-grid').textContent=`${c.cols}×${c.rows}=${c.cols*c.rows}/sheet`;
+  document.getElementById('st-records').textContent=S.csvData.length;
+  document.getElementById('st-pages').textContent=S.csvData.length?Math.ceil((S.csvData.length+c.startOffset)/(c.cols*c.rows)):'—';
+}
+
+// ═══════════════════════════════════════════════════════════════════
+//  ZOOM
+// ═══════════════════════════════════════════════════════════════════
+function setZoom(z){ S.zoom=z; renderGrid() }
+function fitToWindow(){
+  const cfg=getConfig(), sc=document.getElementById('canvas-scroll');
+  S.zoom=Math.min((sc.clientWidth-80)/(cfg.paper.w*PPI),(sc.clientHeight-80)/(cfg.paper.h*PPI),1);
+  renderGrid();
+}
+
+// ═══════════════════════════════════════════════════════════════════
+//  CSV
+// ═══════════════════════════════════════════════════════════════════
+function setupCSVUpload(){
+  const drop=document.getElementById('csv-drop'), inp=document.getElementById('csv-input');
+  drop.addEventListener('dragover',e=>{e.preventDefault();drop.classList.add('drag-over')});
+  drop.addEventListener('dragleave',()=>drop.classList.remove('drag-over'));
+  drop.addEventListener('drop',e=>{e.preventDefault();drop.classList.remove('drag-over');if(e.dataTransfer.files[0])parseCSV(e.dataTransfer.files[0])});
+  inp.addEventListener('change',()=>{if(inp.files[0])parseCSV(inp.files[0])});
+}
+function parseCSV(file){
+  Papa.parse(file,{header:true,skipEmptyLines:true,
+    complete:r=>{S.csvData=r.data;S.csvHeaders=r.meta.fields||[];showCSVPreview();updateStatusBar(getConfig());toast(`Loaded ${S.csvData.length} records, ${S.csvHeaders.length} fields`,'success')},
+    error:e=>toast('CSV error: '+e.message,'error'),
+  });
+}
+function showCSVPreview(){
+  const d=document.getElementById('csv-preview'); d.style.display='';
+  let h='<div class="csv-table-wrap"><table class="csv-table"><thead><tr>';
+  S.csvHeaders.forEach(hd=>h+=`<th>${eh(hd)}</th>`);
+  h+='</tr></thead><tbody>';
+  S.csvData.slice(0,3).forEach(row=>{h+='<tr>';S.csvHeaders.forEach(hd=>h+=`<td>${eh(row[hd]||'')}</td>`);h+='</tr>'});
+  h+='</tbody></table></div>'; d.innerHTML=h;
+}
+function loadSampleData(){
+  const csv=`Name,Company,Email,Phone,Product ID,Barcode
+Alice Johnson,Acme Corp,alice@acme.com,555-0101,SKU-1001,190291401
+Bob Smith,TechCo,bob@techco.com,555-0102,SKU-1002,190291402
+Carol White,StartupX,carol@sx.com,555-0103,SKU-1003,190291403
+Dave Brown,MegaLtd,dave@mega.com,555-0104,SKU-1004,190291404
+Eve Davis,NovaCo,eve@nova.com,555-0105,SKU-1005,190291405
+Frank Miller,Apex Inc,frank@apex.com,555-0106,SKU-1006,190291406`;
+  Papa.parse(csv,{header:true,skipEmptyLines:true,complete:r=>{S.csvData=r.data;S.csvHeaders=r.meta.fields||[];showCSVPreview();updateStatusBar(getConfig());toast('Sample data loaded','info')}});
+}
+
+// ═══════════════════════════════════════════════════════════════════
+//  ELEMENTS — model
+// ═══════════════════════════════════════════════════════════════════
+let elCounter=0;
+function addElement(type){
+  showStep(2);
+  const f=S.csvHeaders[0]||'';
+  const tpl=type==='text'    ? (f?`{${f}}`:'Sample Text')
+            :type==='barcode'? (f?`{${f}}`:'190291401')
+            :                  (f?`{${f}}`:'https://example.com');
+  const qr=type==='qr' ? (()=>{
+    const cfg=getConfig(), side=0.8*Math.min(cfg.labelW,cfg.labelH);
+    return {w:side/cfg.labelW*100, h:side/cfg.labelH*100};
+  })() : null;
+  const el={
+    id:++elCounter, type,
+    xPct:qr?(100-qr.w)/2:5, yPct:qr?(100-qr.h)/2:10,
+    // QR starts square, side = 0.8 × the label's shorter side, centered
+    wPct:qr?qr.w:90,
+    hPct:qr?qr.h:(type==='text'?40:80),
+    template:tpl,
+    fontSize:7, fontMode:'auto', fontWeight:'normal', align:'left', color:'#000000',
+    barcodeFormat:'CODE128', barcodeColor:'#000000', barcodeBgColor:'#ffffff', showBarcodeText:false,
+    qrColor:'#000000', qrBgColor:'#ffffff', qrECC:'M',
+  };
+  S.elements.push(el);
+  selectElement(el.id);
+  renderElementsList();
+  renderGrid();
+}
+function deleteSelected(){
+  if(S.selectedEl) removeElement(S.selectedEl);
+}
+// Delete key removes selected element
+document.addEventListener('keydown',e=>{
+  if((e.key==='Delete'||e.key==='Backspace') && S.selectedEl){
+    // Don't fire while typing in an input/textarea
+    const tag=document.activeElement&&document.activeElement.tagName;
+    if(tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT') return;
+    e.preventDefault();
+    deleteSelected();
+  }
+});
+function removeElement(id){
+  S.elements=S.elements.filter(e=>e.id!==id);
+  if(S.selectedEl===id){
+    S.selectedEl=null;
+    const btn=document.getElementById('toolbar-delete');
+    if(btn) btn.style.display='none';
+  }
+  renderElementsList(); renderGrid(); renderPropPanel();
+}
+function selectElement(id){
+  S.selectedEl=id; renderElementsList(); renderPropPanel(); renderGrid();
+  const btn=document.getElementById('toolbar-delete');
+  if(btn) btn.style.display=id?'':'none';
+}
+function setProp(id,key,val){
+  const el=S.elements.find(e=>e.id===id); if(el) el[key]=val;
+}
+function insertFieldToken(elId, fieldName){
+  const el=S.elements.find(e=>e.id===elId); if(!el) return;
+  const inp=document.getElementById(`tpl-input-${elId}`);
+  const token=`{${fieldName}}`;
+  if(inp){
+    const s=inp.selectionStart, e2=inp.selectionEnd;
+    el.template=el.template.slice(0,s)+token+el.template.slice(e2);
+    inp.value=el.template;
+    inp.focus();
+    inp.setSelectionRange(s+token.length,s+token.length);
+  } else { el.template=(el.template||'')+token }
+  const ps=document.getElementById(`tpl-prev-${elId}`);
+  if(ps) ps.textContent=resolveTemplate(el.template,S.csvData[0]||{});
+  renderElementsList(); renderGrid();
+}
+
+// ═══════════════════════════════════════════════════════════════════
+//  ELEMENT LIST
+// ═══════════════════════════════════════════════════════════════════
+function renderElementsList(){
+  const list=document.getElementById('element-list');
+  if(!S.elements.length){
+    list.innerHTML='<div style="color:var(--text3);font-size:12px;text-align:center;padding:16px">No elements yet. Add above.</div>';
+    return;
+  }
+  list.innerHTML='';
+  S.elements.forEach(el=>{
+    const item=document.createElement('div');
+    item.className='element-item'+(el.id===S.selectedEl?' selected':'');
+    const bc=el.type==='text'?'type-text':el.type==='barcode'?'type-barcode':'type-qr';
+    const bl=el.type==='text'?'TXT':el.type==='barcode'?'BAR':'QR';
+    item.innerHTML=`
+      <div class="el-badge ${bc}">${bl}</div>
+      <span class="el-name">${eh(el.template||'')}</span>
+      <div class="el-actions">
+        <button class="btn btn-secondary btn-icon btn-sm" title="Delete"
+          onclick="event.stopPropagation();removeElement(${el.id})">
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg>
+        </button>
+      </div>`;
+    item.onclick=()=>selectElement(el.id);
+    list.appendChild(item);
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════════
+//  PROP PANEL
+// ═══════════════════════════════════════════════════════════════════
+function renderPropPanel(){
+  const sec=document.getElementById('prop-section');
+  const content=document.getElementById('prop-content');
+  if(!S.selectedEl){ sec.style.display='none'; return }
+  const el=S.elements.find(e=>e.id===S.selectedEl);
+  if(!el){ sec.style.display='none'; return }
+  sec.style.display='';
+
+  const chips=S.csvHeaders.map(h=>
+    `<span class="field-chip" onclick="insertFieldToken(${el.id},'${ea(h)}')">{${eh(h)}}</span>`
+  ).join('')||'<span style="font-size:11px;color:var(--text3)">Load CSV first</span>';
+
+  const previewVal=eh(resolveTemplate(el.template,S.csvData[0]||{}));
+
+  const tplBlock=`
+    <div class="form-row">
+      <div class="tpl-label-row">
+        <label>Template</label>
+        <span class="tpl-hint">mix text + {fields}; \\n = line break</span>
+      </div>
+      <input id="tpl-input-${el.id}" value="${ea(el.template)}"
+        placeholder="e.g. {Name}\\n{Company}"
+        oninput="setProp(${el.id},'template',this.value);renderElementsList();renderGrid();
+                 var ps=document.getElementById('tpl-prev-${el.id}');
+                 if(ps)ps.textContent=resolveTemplate(this.value,S.csvData[0]||{});">
+      <div class="field-chips">${chips}</div>
+      <div class="tpl-preview-box">Preview: <b id="tpl-prev-${el.id}">${previewVal}</b></div>
+    </div>`;
+
+  if(el.type==='text'){
+    content.innerHTML=`<div class="prop-panel">
+      ${tplBlock}
+      <div class="form-row-2">
+        <div class="form-row">
+          <label>Font size</label>
+          <select onchange="setProp(${el.id},'fontMode',this.value);renderGrid();renderPropPanel()">
+            <option value="fixed" ${el.fontMode!=='auto'?'selected':''}>Fixed</option>
+            <option value="auto"  ${el.fontMode==='auto'?'selected':''}>Auto-fit box</option>
+          </select>
+        </div>
+        <div class="form-row">
+          <label>Weight</label>
+          <select onchange="setProp(${el.id},'fontWeight',this.value);renderGrid()">
+            <option value="normal" ${el.fontWeight==='normal'?'selected':''}>Normal</option>
+            <option value="bold"   ${el.fontWeight==='bold'?'selected':''}>Bold</option>
+          </select>
+        </div>
+      </div>
+      ${el.fontMode==='auto'
+        ? `<div class="form-row"><div class="tpl-hint">Font size is chosen automatically so the text fills the box. Resize the box to change it.</div></div>`
+        : `<div class="form-row"><label>Font size (pt)</label>
+            <input type="number" value="${el.fontSize}" min="4" max="72" step="0.5"
+              onchange="setProp(${el.id},'fontSize',+this.value);renderGrid()"></div>`}
+      <div class="form-row">
+        <label>Alignment</label>
+        <select onchange="setProp(${el.id},'align',this.value);renderGrid()">
+          <option value="left"   ${el.align==='left'?'selected':''}>Left</option>
+          <option value="center" ${el.align==='center'?'selected':''}>Center</option>
+          <option value="right"  ${el.align==='right'?'selected':''}>Right</option>
+        </select>
+      </div>
+      <div class="form-row">
+        <label>Color</label>
+        <div class="color-row">
+          <input type="color" value="${el.color}" oninput="setProp(${el.id},'color',this.value);renderGrid()">
+          <input value="${ea(el.color)}" oninput="setProp(${el.id},'color',this.value);renderGrid()">
+        </div>
+      </div>
+    </div>`;
+
+  } else if(el.type==='barcode'){
+    content.innerHTML=`<div class="prop-panel">
+      ${tplBlock}
+      <div class="form-row">
+        <label>Barcode Format</label>
+        <select onchange="setProp(${el.id},'barcodeFormat',this.value);renderGrid()">
+          ${['CODE128','CODE39','EAN13','EAN8','UPC','ITF14','MSI','pharmacode'].map(f=>
+            `<option value="${f}" ${el.barcodeFormat===f?'selected':''}>${f}</option>`).join('')}
+        </select>
+      </div>
+      <div class="form-row-2">
+        <div class="form-row"><label>Bar Color</label>
+          <div class="color-row">
+            <input type="color" value="${el.barcodeColor}" oninput="setProp(${el.id},'barcodeColor',this.value);renderGrid()">
+            <input value="${ea(el.barcodeColor)}" oninput="setProp(${el.id},'barcodeColor',this.value);renderGrid()">
+          </div>
+        </div>
+        <div class="form-row"><label>BG Color</label>
+          <div class="color-row">
+            <input type="color" value="${el.barcodeBgColor}" oninput="setProp(${el.id},'barcodeBgColor',this.value);renderGrid()">
+            <input value="${ea(el.barcodeBgColor)}" oninput="setProp(${el.id},'barcodeBgColor',this.value);renderGrid()">
+          </div>
+        </div>
+      </div>
+      <div class="form-row">
+        <label style="display:flex;align-items:center;gap:6px;cursor:pointer">
+          <input type="checkbox" ${el.showBarcodeText?'checked':''} onchange="setProp(${el.id},'showBarcodeText',this.checked);renderGrid()">
+          Show text below barcode
+        </label>
+      </div>
+    </div>`;
+
+  } else {
+    content.innerHTML=`<div class="prop-panel">
+      ${tplBlock}
+      <div class="form-row">
+        <label>Error Correction</label>
+        <select onchange="setProp(${el.id},'qrECC',this.value);renderGrid()">
+          ${['L','M','Q','H'].map(e=>`<option value="${e}" ${el.qrECC===e?'selected':''}>${e}</option>`).join('')}
+        </select>
+      </div>
+      <div class="form-row-2">
+        <div class="form-row"><label>QR Color</label>
+          <div class="color-row">
+            <input type="color" value="${el.qrColor}" oninput="setProp(${el.id},'qrColor',this.value);renderGrid()">
+            <input value="${ea(el.qrColor)}" oninput="setProp(${el.id},'qrColor',this.value);renderGrid()">
+          </div>
+        </div>
+        <div class="form-row"><label>BG Color</label>
+          <div class="color-row">
+            <input type="color" value="${el.qrBgColor}" oninput="setProp(${el.id},'qrBgColor',this.value);renderGrid()">
+            <input value="${ea(el.qrBgColor)}" oninput="setProp(${el.id},'qrBgColor',this.value);renderGrid()">
+          </div>
+        </div>
+      </div>
+    </div>`;
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════
+//  RENDER ELEMENTS IN CELL
+// ═══════════════════════════════════════════════════════════════════
+function renderElementsInCell(cellEl, dataIdx, isDesign, cellW, cellH){
+  cellEl.innerHTML='';
+  const cfg=getConfig(), z=S.zoom;
+  if(!cellW) cellW=cfg.labelW*PPI*z;
+  if(!cellH) cellH=cfg.labelH*PPI*z;
+  const rowData=S.csvData[dataIdx]||{};
+
+  S.elements.forEach(el=>{
+    const node=document.createElement('div');
+    node.className='label-element'+(el.id===S.selectedEl&&isDesign?' selected':'');
+    node.dataset.elId=el.id;
+    const x=(el.xPct/100)*cellW, y=(el.yPct/100)*cellH;
+    const w=(el.wPct/100)*cellW, h=(el.hPct/100)*cellH;
+    node.style.cssText=`left:${x}px;top:${y}px;width:${w}px;height:${h}px`;
+
+    buildElContent(node, el, rowData, w, h, z);
+
+    if(isDesign){
+      const handle=document.createElement('div');
+      handle.className='resize-handle';
+      handle.addEventListener('mousedown',e=>startResize(e,el,cellW,cellH));
+      node.appendChild(handle);
+      node.addEventListener('mousedown',e=>{
+        if(e.target.classList.contains('resize-handle')) return;
+        startDrag(e,el,node,cellEl,cellW,cellH);
+      });
+      node.addEventListener('dblclick',e=>{
+        e.stopPropagation();
+        removeElement(el.id);
+      });
+    }
+    cellEl.appendChild(node);
+  });
+}
+
+function buildElContent(node, el, rowData, w, h, z){
+  Array.from(node.childNodes).forEach(n=>{ if(!n.classList||!n.classList.contains('resize-handle')) n.remove() });
+  const val=resolveTemplate(el.template, rowData);
+
+  if(el.type==='text'){
+    // Use canvas so preview exactly matches PDF output
+    const canvas=document.createElement('canvas');
+    canvas.className='el-canvas';
+    renderTextToCanvas(canvas, el, rowData, w, h);
+    node.insertBefore(canvas, node.firstChild);
+
+  } else if(el.type==='barcode'){
+    const wrap=document.createElement('div');
+    wrap.className='el-barcode';
+    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+    wrap.appendChild(svg);
+    node.insertBefore(wrap, node.firstChild);
+    try{
+      JsBarcode(svg, val||'0', {
+        format:el.barcodeFormat, lineColor:el.barcodeColor,
+        background:el.barcodeBgColor, displayValue:el.showBarcodeText,
+        margin:1, width:1, height:Math.max(10,h-4),
+      });
+      svg.style.width='100%'; svg.style.height='100%';
+    }catch(e2){ wrap.innerHTML='<span style="font-size:8px;color:red">Invalid barcode value</span>' }
+
+  } else {
+    const wrap=document.createElement('div');
+    wrap.className='el-qr';
+    node.insertBefore(wrap, node.firstChild);
+    try{
+      new QRCode(wrap, {
+        text:val||'x', width:Math.max(32,Math.min(w,h)), height:Math.max(32,Math.min(w,h)),
+        colorDark:el.qrColor, colorLight:el.qrBgColor,
+        correctLevel:QRCode.CorrectLevel[el.qrECC]||QRCode.CorrectLevel.M,
+      });
+      const img=wrap.querySelector('img,canvas');
+      if(img){ img.style.width='100%'; img.style.height='100%' }
+    }catch(e2){ wrap.innerHTML='<span style="font-size:8px;color:red">QR Error</span>' }
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════
+//  DRAG — smooth: move DOM node directly, no barcode/QR re-render
+// ═══════════════════════════════════════════════════════════════════
+function startDrag(e, el, node, cellEl, cellW, cellH){
+  e.preventDefault();
+  S.selectedEl=el.id;
+  document.querySelectorAll('.label-element.selected').forEach(n=>n.classList.remove('selected'));
+  node.classList.add('selected');
+  renderElementsList();
+  const r=node.getBoundingClientRect();
+  S.drag={el, node, cellEl, cellW, cellH,
+    offX:e.clientX-r.left, offY:e.clientY-r.top,
+    cellRect:cellEl.getBoundingClientRect()};
+}
+
+function startResize(e, el, cellW, cellH){
+  e.preventDefault(); e.stopPropagation();
+  S.selectedEl=el.id;
+  renderElementsList(); renderPropPanel();
+  S.resize={el, startX:e.clientX, startY:e.clientY,
+    startW:el.wPct, startH:el.hPct, cellW, cellH};
+}
+
+function onMouseMove(e){
+  if(S.drag){
+    const {el,node,cellW,cellH,offX,offY,cellRect}=S.drag;
+    const elW=(el.wPct/100)*cellW, elH=(el.hPct/100)*cellH;
+    const nx=Math.max(0,Math.min(cellW-elW, e.clientX-cellRect.left-offX));
+    const ny=Math.max(0,Math.min(cellH-elH, e.clientY-cellRect.top-offY));
+    node.style.left=nx+'px';
+    node.style.top=ny+'px';
+    el.xPct=(nx/cellW)*100;
+    el.yPct=(ny/cellH)*100;
+    document.getElementById('toolbar-info').textContent=
+      `x:${el.xPct.toFixed(1)}%  y:${el.yPct.toFixed(1)}%  w:${el.wPct.toFixed(1)}%  h:${el.hPct.toFixed(1)}%`;
+  }
+  if(S.resize){
+    const {el,startX,startY,startW,startH,cellW,cellH}=S.resize;
+    const dx=e.clientX-startX, dy=e.clientY-startY;
+    el.wPct=Math.max(5,Math.min(100-el.xPct, startW+(dx/cellW)*100));
+    if(el.type==='qr'){
+      // Lock to square: same physical size in both axes
+      const cfg=getConfig();
+      el.hPct=Math.max(5,Math.min(100-el.yPct, el.wPct*(cfg.labelW/cfg.labelH)));
+    } else {
+      el.hPct=Math.max(5,Math.min(100-el.yPct, startH+(dy/cellH)*100));
+    }
+    const cell=document.querySelector(`.label-cell[data-idx="${getConfig().startOffset}"]`);
+    if(cell){
+      const nd=cell.querySelector(`[data-el-id="${el.id}"]`);
+      if(nd){
+        nd.style.width=(el.wPct/100)*cellW+'px';
+        nd.style.height=(el.hPct/100)*cellH+'px';
+        // Re-render text canvas live during resize so wrap updates immediately
+        if(el.type==='text'){
+          const cv=nd.querySelector('canvas');
+          if(cv) renderTextToCanvas(cv, el, S.csvData[0]||{}, (el.wPct/100)*cellW, (el.hPct/100)*cellH);
+        }
+      }
+    }
+  }
+}
+
+function onMouseUp(){
+  if(S.drag||S.resize){
+    S.drag=null; S.resize=null;
+    renderGrid();
+    renderPropPanel();
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════
+//  PDF GENERATION
+//  Uses the same wrapText() engine as the preview canvas,
+//  so layout, line breaks, and vertical centering are identical.
+// ═══════════════════════════════════════════════════════════════════
+async function generatePDF(){
+  if(!S.csvData.length){ toast('Load CSV data first','error'); return }
+  if(!S.elements.length){ toast('Add at least one element','error'); return }
+  toast('Generating PDF…','info');
+
+  const cfg=getConfig(), {jsPDF}=window.jspdf;
+  const doc=new jsPDF({unit:'in', format:[cfg.paper.w,cfg.paper.h], orientation:'portrait'});
+  const lpp=cfg.cols*cfg.rows;
+
+  for(let i=0;i<S.csvData.length;i++){
+    const pos=(i+cfg.startOffset)%lpp;
+    if(pos===0&&i>0) doc.addPage([cfg.paper.w,cfg.paper.h]);
+    const row=Math.floor(pos/cfg.cols), col=pos%cfg.cols;
+    const lx=cfg.marginLeft+col*(cfg.labelW+cfg.hGap);
+    const ly=cfg.marginTop +row*(cfg.labelH+cfg.vGap);
+    const rowData=S.csvData[i];
+
+    if(cfg.borderShow){
+      const lw=cfg.borderW/72, c=hexRgb(cfg.borderColor);
+      doc.setDrawColor(c.r,c.g,c.b); doc.setLineWidth(lw);
+      doc.rect(lx+lw/2, ly+lw/2, cfg.labelW-lw, cfg.labelH-lw, 'S');
+    }
+
+    for(const el of S.elements){
+      const ex=lx+(el.xPct/100)*cfg.labelW;
+      const ey=ly+(el.yPct/100)*cfg.labelH;
+      const ew=(el.wPct/100)*cfg.labelW;
+      const eh=(el.hPct/100)*cfg.labelH;
+      const val=resolveTemplate(el.template,rowData);
+
+      if(el.type==='text'){
+        drawPdfText(doc, el, val, ex, ey, ew, eh);
+      } else if(el.type==='barcode'){
+        if(val) drawPdfBarcode(doc, el, val, ex, ey, ew, eh);
+      } else if(val){
+        drawPdfQR(doc, el, val, ex, ey, ew, eh);
+      }
+    }
+  }
+
+  doc.save('labels.pdf');
+  toast(`PDF exported — ${S.csvData.length} labels, ${Math.ceil((S.csvData.length+cfg.startOffset)/lpp)} pages`,'success');
+}
+
+// ═══════════════════════════════════════════════════════════════════
+//  VECTOR PDF DRAWING — real text, rectangles for bars / QR modules
+// ═══════════════════════════════════════════════════════════════════
+function pdfFill(doc, hex){ const c=hexRgb(hex); doc.setFillColor(c.r,c.g,c.b) }
+
+function drawPdfText(doc, el, val, ex, ey, ew, eh){
+  const bold = el.fontWeight==='bold';
+  const font = bold ? 'bold' : 'normal';
+  // measure with jsPDF's own Helvetica metrics (returns px at 96dpi to match wrapText)
+  const measure = (t, spec) => {
+    doc.setFont('helvetica', spec.weight==='bold'?'bold':'normal');
+    doc.setFontSize(spec.size);
+    return doc.getTextWidth(t) * PPI;
+  };
+  const size = el.fontMode==='auto' ? fitFontSize(val, el.fontWeight, ew, eh, measure) : el.fontSize;
+  const lines = wrapText(val, {size, weight:el.fontWeight}, ew, measure);
+  doc.setFont('helvetica', font);
+  doc.setFontSize(size);
+  const c=hexRgb(el.color); doc.setTextColor(c.r,c.g,c.b);
+  const lineH = size*1.25/72;                       // inches
+  let y = ey + Math.max(0, (eh - lines.length*lineH)/2);
+  for(const line of lines){
+    if(y + lineH > ey + eh + 0.01) break;
+    const lw = doc.getTextWidth(line);
+    let x = ex;
+    if(el.align==='center') x = ex + (ew-lw)/2;
+    else if(el.align==='right') x = ex + ew - lw;
+    if(line) doc.text(line, x, y + (lineH - size/72)/2, {baseline:'top'});
+    y += lineH;
+  }
+}
+
+function drawPdfBarcode(doc, el, val, ex, ey, ew, eh){
+  const obj = {};
+  try{ JsBarcode(obj, val, {format:el.barcodeFormat, margin:0, displayValue:el.showBarcodeText}) }
+  catch(e){ return }
+  const encs = obj.encodings||[];
+  const bits = encs.map(e=>e.data).join('');
+  if(!bits) return;
+  pdfFill(doc, el.barcodeBgColor);
+  doc.rect(ex, ey, ew, eh, 'F');
+  const textH = el.showBarcodeText ? Math.min(eh*0.3, 10/72) : 0;
+  const barH = eh - textH;
+  const mod = ew / bits.length;
+  pdfFill(doc, el.barcodeColor);
+  for(let i=0;i<bits.length;){
+    if(bits[i]!=='1'){ i++; continue }
+    let j=i; while(j<bits.length && bits[j]==='1') j++;
+    doc.rect(ex+i*mod, ey, (j-i)*mod, barH, 'F');
+    i=j;
+  }
+  if(textH){
+    const c=hexRgb(el.barcodeColor); doc.setTextColor(c.r,c.g,c.b);
+    doc.setFont('helvetica','normal'); doc.setFontSize(textH*72*0.85);
+    const txt = encs.map(e=>e.text||'').join('') || val;
+    doc.text(txt, ex+ew/2, ey+barH+textH/2, {align:'center', baseline:'middle'});
+  }
+}
+
+function drawPdfQR(doc, el, val, ex, ey, ew, eh){
+  const tmp=document.createElement('div');
+  const q=new QRCode(tmp,{text:val,width:64,height:64,colorDark:el.qrColor,colorLight:el.qrBgColor,
+    correctLevel:QRCode.CorrectLevel[el.qrECC]||QRCode.CorrectLevel.M});
+  const m=q._oQRCode, n=m.getModuleCount();
+  const side=Math.min(ew,eh), ox=ex+(ew-side)/2, oy=ey+(eh-side)/2, mod=side/n;
+  pdfFill(doc, el.qrBgColor); doc.rect(ox, oy, side, side, 'F');
+  pdfFill(doc, el.qrColor);
+  for(let r=0;r<n;r++){
+    for(let c=0;c<n;){
+      if(!m.isDark(r,c)){ c++; continue }
+      let k=c; while(k<n && m.isDark(r,k)) k++;
+      doc.rect(ox+c*mod, oy+r*mod, (k-c)*mod, mod, 'F');
+      c=k;
+    }
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════
+//  IMAGE HELPERS
+// ═══════════════════════════════════════════════════════════════════
+function svgToDataURL(svgStr,w,h){
+  return new Promise((res,rej)=>{
+    const canvas=document.createElement('canvas'); canvas.width=w; canvas.height=h;
+    const img=new Image(), blob=new Blob([svgStr],{type:'image/svg+xml'}), url=URL.createObjectURL(blob);
+    img.onload=()=>{ canvas.getContext('2d').drawImage(img,0,0,w,h); URL.revokeObjectURL(url); res(canvas.toDataURL('image/png')) };
+    img.onerror=rej; img.src=url;
+  });
+}
+function qrToDataURL(text,size,dark,light,ecc){
+  return new Promise((res,rej)=>{
+    const tmp=document.createElement('div');
+    tmp.style.cssText='position:absolute;left:-9999px;top:-9999px';
+    document.body.appendChild(tmp);
+    try{
+      new QRCode(tmp,{text,width:size,height:size,colorDark:dark,colorLight:light,
+        correctLevel:QRCode.CorrectLevel[ecc]||QRCode.CorrectLevel.M});
+      setTimeout(()=>{
+        const c=tmp.querySelector('canvas'), i=tmp.querySelector('img');
+        if(c) res(c.toDataURL('image/png')); else if(i) res(i.src); else rej('qr fail');
+        document.body.removeChild(tmp);
+      },80);
+    }catch(e){ document.body.removeChild(tmp); rej(e) }
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════════
+//  TOAST
+// ═══════════════════════════════════════════════════════════════════
+function toast(msg,type='info'){
+  const c=document.getElementById('toasts'), t=document.createElement('div');
+  t.className=`toast ${type}`;
+  t.innerHTML=`<span>${{success:'✓',error:'✗',info:'ℹ'}[type]}</span> ${msg}`;
+  c.appendChild(t);
+  setTimeout(()=>{ t.style.opacity='0'; t.style.transition='opacity .3s'; setTimeout(()=>t.remove(),300) },3500);
+}
+
+window.addEventListener('DOMContentLoaded',init);
+</script>
+</body>
+</html>
